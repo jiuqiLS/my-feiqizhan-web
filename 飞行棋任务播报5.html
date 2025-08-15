@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>飞行棋冒险之旅</title>
+    <style>
+        body {
+            font-family: "方正少儿简体", "Comic Sans MS", cursive;
+            background-color: #f0f8ff;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+            background-image: url('https://picsum.photos/id/1002/1200/800');
+            background-size: cover;
+            background-attachment: fixed;
+            background-position: center;
+        }
+        
+        .game-container {
+            max-width: 900px;
+            margin: 0 auto;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+        }
+        
+        .header {
+            background-color: #ffcc00;
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header::before {
+            content: "✈️🏆🎲";
+            position: absolute;
+            top: -10px;
+            right: 20px;
+            font-size: 40px;
+            opacity: 0.3;
+        }
+        
+        .header h1 {
+            color: #ffffff;
+            margin: 0;
+            font-size: 28px;
+            text-shadow: 1px 1px 2px #999;
+        }
+        
+        /* 棋盘样式 */
+        .board {
+            background-color: #e8f4f8;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .board::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('https://picsum.photos/id/1019/800/400');
+            opacity: 0.05;
+            z-index: 0;
+        }
+        
+        .grid-path {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 8px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .grid-cell {
+            width: 100%;
+            height: 70px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: white;
+            position: relative;
+            transition: transform 0.3s;
+            background-size: 40px;
+            background-repeat: no-repeat;
+            background-position: center;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+        }
+        
+        .grid-cell:hover {
+            transform: scale(1.05);
+        }
+        
+        .grid-cell.start {
+            background-color: #28a745;
+            background-image: url('https://em-content.zobj.net/thumbs/240/apple/325/flag_1f6a9.png');
+        }
+        
+        .grid-cell.end {
+            background-color: #dc3545;
+            background-image: url('https://em-content.zobj.net/thumbs/240/apple/325/trophy_1f3c6.png');
+        }
+        
+        .grid-cell.sport {
+            background-color: #17a2b8;
+            background-image: url('https://em-content.zobj.net/thumbs/240/apple/325/runner_1f3c3.png');
+        }
+        
+        .grid-cell.reward {
+            background-color: #ffc107;
+            background-image: url('https://em-content.zobj.net/thumbs/240/apple/325/gift_1f381.png');
+        }
+        
+        .grid-cell.challenge {
+            background-color: #dc3545;
+            background-image: url('https://em-content.zobj.net/thumbs/240/apple/325/mountain_26f0.png');
+        }
+        
+        .grid-cell.cooperation {
+            background-color: #28a745;
+            background-image: url('https://em-content.zobj.net/thumbs/240/apple/325/people-holding-hands_1f9d1-200d-1f91d-200d-1f9d1.png');
+        }
+        
+        .grid-number {
+            position: absolute;
+            top: 3px;
+            right: 5px;
+            background-color: rgba(255, 255, 255, 0.7);
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            font-size: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #333;
+        }
+        
+        .grid-name {
+            position: absolute;
+            bottom: 3px;
+            left: 0;
+            right: 0;
+            font-size: 12px;
+            background-color: rgba(0, 0, 0, 0.2);
+            padding: 2px 0;
+        }
+        
+        /* 棋子样式 - 每个格子都预设4个位置 */
+        .piece {
+            width: 25px;
+            height: 25px;
+            position: absolute;
+            z-index: 2;
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.3s;
+        }
+        
+        /* 四个固定位置，每个队伍一个角落 */
+        .piece.team1 { left: 5px; top: 5px; }    /* 左上 */
+        .piece.team2 { right: 5px; top: 5px; }   /* 右上 */
+        .piece.team3 { left: 5px; bottom: 5px; } /* 左下 */
+        .piece.team4 { right: 5px; bottom: 5px; }/* 右下 */
+        
+        .piece.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+        
+        .piece.appearing {
+            opacity: 1;
+            transform: scale(1.5);
+        }
+        
+        .piece::before {
+            font-size: 25px;
+            position: absolute;
+        }
+        
+        .piece.team1::before { content: "🐰"; }
+        .piece.team2::before { content: "🐯"; }
+        .piece.team3::before { content: "🐘"; }
+        .piece.team4::before { content: "🦊"; }
+        
+        /* 骰子区域 */
+        .dice-area {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #fff8e1;
+            border-radius: 15px;
+        }
+        
+        .dice-container {
+            width: 100px;
+            height: 100px;
+            margin: 0 auto;
+            position: relative;
+            perspective: 500px;
+        }
+        
+        .dice {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s ease-in-out;
+        }
+        
+        .dice-face {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background-color: white;
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 36px;
+            font-weight: bold;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border: 2px solid #eee;
+        }
+        
+        .front  { transform: translateZ(50px); }
+        .back   { transform: rotateY(180deg) translateZ(50px); }
+        .right  { transform: rotateY(90deg) translateZ(50px); }
+        .left   { transform: rotateY(-90deg) translateZ(50px); }
+        .top    { transform: rotateX(90deg) translateZ(50px); }
+        .bottom { transform: rotateX(-90deg) translateZ(50px); }
+        
+        .current-team {
+            margin: 15px 0;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            background-color: #6c757d;
+        }
+        
+        /* 任务区域 */
+        .task-section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #e6f2ff;
+            border-radius: 15px;
+        }
+        
+        .grid-type {
+            font-size: 22px;
+            font-weight: bold;
+            margin: 15px 0;
+            padding: 8px;
+            border-radius: 10px;
+            color: white;
+            display: inline-block;
+        }
+        
+        .task-box {
+            margin: 15px 0;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: left;
+        }
+        
+        .basic-task {
+            background-color: #cce5ff;
+            border-left: 5px solid #17a2b8;
+        }
+        
+        .advanced-task {
+            background-color: #fff3cd;
+            border-left: 5px solid #fd7e14;
+        }
+        
+        .task-title {
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+        
+        .task-description {
+            font-size: 16px;
+            line-height: 1.5;
+        }
+        
+        /* 按钮样式 */
+        .button {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 18px;
+            border-radius: 30px;
+            margin: 10px 5px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0,0,0,0.15);
+        }
+        
+        .button:active {
+            transform: translateY(0);
+        }
+        
+        .button.dice-roll {
+            background-color: #ff9800;
+        }
+        
+        .button.next-team {
+            background-color: #673ab7;
+        }
+        
+        /* 动画区域 */
+        .animation {
+            margin: 20px 0;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .character {
+            font-size: 50px;
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-15px); }
+            100% { transform: translateY(0px); }
+        }
+        
+        /* 小组分数板 */
+        .scoreboard {
+            display: flex;
+            justify-content: space-around;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        
+        .team-score {
+            padding: 8px 15px;
+            border-radius: 20px;
+            margin: 5px;
+            font-weight: bold;
+            color: white;
+            display: flex;
+            align-items: center;
+        }
+        
+        .team-score::before {
+            font-size: 18px;
+            margin-right: 5px;
+        }
+        
+        .team-score.team1::before { content: "🐰"; }
+        .team-score.team2::before { content: "🐯"; }
+        .team-score.team3::before { content: "🐘"; }
+        .team-score.team4::before { content: "🦊"; }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .grid-path {
+                grid-template-columns: repeat(6, 1fr);
+            }
+            
+            .grid-cell {
+                height: 60px;
+                background-size: 30px;
+            }
+            
+            .dice-container {
+                width: 80px;
+                height: 80px;
+            }
+            
+            .dice-face {
+                width: 80px;
+                height: 80px;
+                font-size: 30px;
+            }
+            
+            .front  { transform: translateZ(40px); }
+            .back   { transform: rotateY(180deg) translateZ(40px); }
+            .right  { transform: rotateY(90deg) translateZ(40px); }
+            .left   { transform: rotateY(-90deg) translateZ(40px); }
+            .top    { transform: rotateX(90deg) translateZ(40px); }
+            .bottom { transform: rotateX(-90deg) translateZ(40px); }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1>飞行棋冒险之旅：体育闯关大挑战</h1>
+        </div>
+        
+        <div class="scoreboard">
+            <div class="team-score team1">红队</div>
+            <div class="team-score team2">蓝队</div>
+            <div class="team-score team3">紫队</div>
+            <div class="team-score team4">粉队</div>
+        </div>
+        
+        <div class="current-team" id="currentTeam">当前回合：🐰 红队</div>
+        
+        <!-- 棋盘区域 -->
+        <div class="board">
+            <h3>冒险路线图</h3>
+            <div class="grid-path" id="gridPath">
+                <!-- 格子将通过JavaScript动态生成 -->
+            </div>
+        </div>
+        
+        <!-- 骰子区域 -->
+        <div class="dice-area">
+            <h3>摇骰子决定前进步数！</h3>
+            <div class="dice-container">
+                <div class="dice" id="dice">
+                    <div class="dice-face front">1</div>
+                    <div class="dice-face back">2</div>
+                    <div class="dice-face right">3</div>
+                    <div class="dice-face left">4</div>
+                    <div class="dice-face top">5</div>
+                    <div class="dice-face bottom">6</div>
+                </div>
+            </div>
+            <p id="diceResult" style="font-size: 20px; font-weight: bold;">准备就绪！</p>
+            <button class="button dice-roll" onclick="rollDice()">摇骰子</button>
+            <button class="button next-team" onclick="nextTeam()">下一组</button>
+        </div>
+        
+        <!-- 任务区域 -->
+        <div class="task-section">
+            <div class="animation">
+                <div class="character">✈️</div>
+            </div>
+            
+            <div class="grid-type" id="gridType" style="background-color: #17a2b8;">运动格</div>
+            
+            <div class="task-box basic-task">
+                <div class="task-title">基础任务</div>
+                <div class="task-description" id="basicTask">开合跳 20 秒：双脚并拢站立，双手放于身体两侧。双脚向外跳开，同时双手向上伸直在头顶击掌。快速跳回起始位置，重复动作 20 秒。</div>
+            </div>
+            
+            <div class="task-box advanced-task">
+                <div class="task-title">进阶任务</div>
+                <div class="task-description" id="advancedTask">单脚跳 10 次：抬起一只脚，用另一只脚连续向前跳10次，保持身体平衡。完成后换另一只脚重复。</div>
+            </div>
+            
+            <button class="button" onclick="playAudio()">听任务播报</button>
+        </div>
+    </div>
+
+    <script>
+        // 格子类型定义
+        const gridTypes = [
+            { type: "start", name: "起点" },
+            { type: "sport", name: "运动格" },
+            { type: "reward", name: "奖励格" },
+            { type: "challenge", name: "挑战格" },
+            { type: "cooperation", name: "合作格" },
+            { type: "end", name: "终点" }
+        ];
+        
+        // 各种格子类型的任务数据
+        const gridTasks = {
+            sport: {
+                color: "#17a2b8",
+                basic: "开合跳 20 秒：双脚并拢站立，双手放于身体两侧。双脚向外跳开，同时双手向上伸直在头顶击掌。快速跳回起始位置，重复动作 20 秒。",
+                advanced: "单脚跳 10 次：抬起一只脚，用另一只脚连续向前跳10次，保持身体平衡。完成后换另一只脚重复。",
+                audio: "恭喜进入运动格，基础任务：开合跳20秒；进阶任务：单脚跳10次，选一项完成吧！"
+            },
+            reward: {
+                color: "#ffc107",
+                basic: "获得额外摇骰子 1 次：可以多一次摇骰子前进的机会哦！",
+                advanced: "指定小组 1 名成员 '免做 1 次基础任务'：你可以选择一名组员，让他休息一次哦！",
+                audio: "太棒啦，你进入了奖励格！基础奖励是额外摇骰子1次，进阶奖励是免做1次基础任务，选一个吧！"
+            },
+            challenge: {
+                color: "#dc3545",
+                basic: "连续跳绳 15 次（可中途停顿 1 次）：拿起跳绳，连续跳15次，中间可以停顿一次哦！",
+                advanced: "闭眼单脚站立 10 秒：闭上眼睛，单脚站立保持10秒，同伴可以口头提示你哦！",
+                audio: "哇，挑战格来啦！基础任务是连续跳绳15次，进阶任务是闭眼单脚站立10秒，敢不敢试试？"
+            },
+            cooperation: {
+                color: "#28a745",
+                basic: "小组全员手拉手围成圈，从起点跳到终点：大家手拉手，一起向前跳吧！",
+                advanced: "小组 3 人 '传送带' 游戏：2人抬1人移动1米，小心不要让同伴掉下来哦！",
+                audio: "欢迎来到合作格！基础任务是全员手拉手跳圈，进阶任务是3人传送带游戏，团队合作最重要！"
+            }
+        };
+        
+        // 游戏状态
+        const gameState = {
+            currentTeam: 0, // 0-红队(兔子), 1-蓝队(老虎), 2-紫队(大象), 3-粉队(狐狸)
+            teamPositions: [0, 0, 0, 0], // 各队当前位置
+            gridCount: 24, // 总格子数
+            grids: [], // 格子配置
+            isRolling: false, // 是否正在摇骰子
+            canRoll: true // 是否可以摇骰子
+        };
+        
+        // 初始化棋盘
+        function initBoard() {
+            const gridPath = document.getElementById('gridPath');
+            gridPath.innerHTML = '';
+            
+            // 生成所有格子，每个格子都预设4个棋子位置
+            for (let i = 0; i < gameState.gridCount; i++) {
+                // 确定格子类型
+                let type, name;
+                if (i === 0) {
+                    type = 'start';
+                    name = '起点';
+                } else if (i === gameState.gridCount - 1) {
+                    type = 'end';
+                    name = '终点';
+                } else {
+                    // 随机生成中间格子类型
+                    const randomType = gridTypes[Math.floor(Math.random() * (gridTypes.length - 2)) + 1];
+                    type = randomType.type;
+                    name = randomType.name;
+                }
+                
+                gameState.grids[i] = { type, name };
+                const cell = createGridCell(i, type, name);
+                gridPath.appendChild(cell);
+            }
+            
+            // 初始化棋子显示（起点显示所有棋子）
+            updateAllPieces();
+            
+            // 更新当前队伍显示
+            updateCurrentTeamDisplay();
+        }
+        
+        // 创建格子 - 每个格子都包含4个棋子位置
+        function createGridCell(index, type, name) {
+            const cell = document.createElement('div');
+            cell.className = `grid-cell ${type}`;
+            cell.dataset.index = index;
+            
+            // 添加格子编号
+            const numberSpan = document.createElement('span');
+            numberSpan.className = 'grid-number';
+            numberSpan.textContent = index;
+            cell.appendChild(numberSpan);
+            
+            // 添加格子名称
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'grid-name';
+            nameSpan.textContent = name;
+            cell.appendChild(nameSpan);
+            
+            // 为每个格子添加4个预设的棋子位置
+            for (let i = 0; i < 4; i++) {
+                const piece = document.createElement('div');
+                piece.className = `piece team${i + 1}`;
+                piece.dataset.team = i;
+                piece.dataset.grid = index;
+                cell.appendChild(piece);
+            }
+            
+            return cell;
+        }
+        
+        // 更新所有棋子的显示状态
+        function updateAllPieces() {
+            // 先隐藏所有棋子
+            document.querySelectorAll('.piece').forEach(piece => {
+                piece.classList.remove('visible', 'appearing');
+            });
+            
+            // 只显示每个队伍当前位置的棋子
+            for (let team = 0; team < 4; team++) {
+                const pos = gameState.teamPositions[team];
+                const piece = document.querySelector(`.piece[data-team="${team}"][data-grid="${pos}"]`);
+                if (piece) {
+                    // 添加出现动画
+                    setTimeout(() => {
+                        piece.classList.add('appearing');
+                        setTimeout(() => {
+                            piece.classList.remove('appearing');
+                            piece.classList.add('visible');
+                        }, 300);
+                    }, 100);
+                }
+            }
+        }
+        
+        // 摇骰子
+        function rollDice() {
+            if (gameState.isRolling || !gameState.canRoll) return;
+            
+            gameState.isRolling = true;
+            gameState.canRoll = false;
+            const dice = document.getElementById('dice');
+            const resultText = document.getElementById('diceResult');
+            resultText.textContent = "摇骰子中...";
+            
+            // 骰子滚动动画
+            let rotations = 0;
+            const interval = setInterval(() => {
+                const rotX = Math.floor(Math.random() * 360);
+                const rotY = Math.floor(Math.random() * 360);
+                dice.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+                rotations++;
+                
+                if (rotations > 20) {
+                    clearInterval(interval);
+                    // 生成1-6的随机数
+                    const result = Math.floor(Math.random() * 6) + 1;
+                    showDiceResult(result);
+                    resultText.textContent = `摇到了 ${result} 点！`;
+                    
+                    // 计算新位置
+                    const newPos = Math.min(
+                        gameState.teamPositions[gameState.currentTeam] + result,
+                        gameState.gridCount - 1
+                    );
+                    
+                    // 更新位置并刷新棋子显示
+                    gameState.teamPositions[gameState.currentTeam] = newPos;
+                    
+                    // 延迟一下，让玩家看到骰子结果后再更新棋子
+                    setTimeout(() => {
+                        updateAllPieces();
+                        
+                        // 更新任务信息并自动播报
+                        setTimeout(() => {
+                            updateTaskInfo(newPos);
+                            playAudio();
+                            
+                            // 如果是奖励格，允许再摇一次
+                            const gridType = gameState.grids[newPos].type;
+                            gameState.canRoll = (gridType === 'reward');
+                            
+                            // 如果到达终点，提示胜利
+                            if (newPos === gameState.gridCount - 1) {
+                                setTimeout(() => {
+                                    alert(`恭喜 ${getTeamName(gameState.currentTeam)} 到达终点，获得胜利！`);
+                                }, 600);
+                            }
+                            
+                            gameState.isRolling = false;
+                        }, 500);
+                    }, 800);
+                }
+            }, 80);
+        }
+        
+        // 显示骰子结果
+        function showDiceResult(number) {
+            const dice = document.getElementById('dice');
+            switch(number) {
+                case 1:
+                    dice.style.transform = "rotateX(0deg) rotateY(0deg)";
+                    break;
+                case 2:
+                    dice.style.transform = "rotateX(0deg) rotateY(180deg)";
+                    break;
+                case 3:
+                    dice.style.transform = "rotateX(0deg) rotateY(90deg)";
+                    break;
+                case 4:
+                    dice.style.transform = "rotateX(0deg) rotateY(-90deg)";
+                    break;
+                case 5:
+                    dice.style.transform = "rotateX(90deg) rotateY(0deg)";
+                    break;
+                case 6:
+                    dice.style.transform = "rotateX(-90deg) rotateY(0deg)";
+                    break;
+            }
+        }
+        
+        // 更新任务信息
+        function updateTaskInfo(gridIndex) {
+            const grid = gameState.grids[gridIndex];
+            
+            if (grid.type === 'start') {
+                document.getElementById('gridType').textContent = '起点';
+                document.getElementById('gridType').style.backgroundColor = '#28a745';
+                document.getElementById('basicTask').textContent = '准备好开始冒险了吗？摇骰子前进吧！';
+                document.getElementById('advancedTask').textContent = '团队合作，一起完成所有挑战！';
+                return;
+            }
+            
+            if (grid.type === 'end') {
+                document.getElementById('gridType').textContent = '终点';
+                document.getElementById('gridType').style.backgroundColor = '#dc3545';
+                document.getElementById('basicTask').textContent = '恭喜到达终点！你们完成了所有挑战！';
+                document.getElementById('advancedTask').textContent = '为自己鼓掌，你们是最棒的团队！';
+                return;
+            }
+            
+            const task = gridTasks[grid.type];
+            document.getElementById('gridType').textContent = grid.name;
+            document.getElementById('gridType').style.backgroundColor = task.color;
+            document.getElementById('basicTask').textContent = task.basic;
+            document.getElementById('advancedTask').textContent = task.advanced;
+        }
+        
+        // 下一组
+        function nextTeam() {
+            if (gameState.isRolling) return;
+            
+            gameState.currentTeam = (gameState.currentTeam + 1) % 4;
+            gameState.canRoll = true;
+            updateCurrentTeamDisplay();
+            
+            // 更新角色图标
+            const icons = ["✈️", "🚀", "🏎️", "🚁"];
+            document.querySelector('.character').textContent = icons[gameState.currentTeam];
+        }
+        
+        // 更新当前队伍显示
+        function updateCurrentTeamDisplay() {
+            const teamName = getTeamName(gameState.currentTeam);
+            const teamColor = getTeamColor(gameState.currentTeam);
+            const currentTeamEl = document.getElementById('currentTeam');
+            
+            // 获取动物图标
+            const animalIcons = ["🐰", "🐯", "🐘", "🦊"];
+            currentTeamEl.textContent = `当前回合：${animalIcons[gameState.currentTeam]} ${teamName}`;
+            currentTeamEl.style.backgroundColor = teamColor;
+        }
+        
+        // 获取队伍名称
+        function getTeamName(teamIndex) {
+            const names = ["红队", "蓝队", "紫队", "粉队"];
+            return names[teamIndex];
+        }
+        
+        // 获取队伍颜色
+        function getTeamColor(teamIndex) {
+            const colors = ["#007bff", "#ff6347", "#9370db", "#ff69b4"];
+            return colors[teamIndex];
+        }
+        
+        // 播放任务语音（使用更生动的女声）
+        function playAudio() {
+            const currentPos = gameState.teamPositions[gameState.currentTeam];
+            const grid = gameState.grids[currentPos];
+            
+            let audioText = "";
+            if (grid.type === 'start') {
+                audioText = "欢迎来到飞行棋冒险之旅！从起点出发，摇骰子开始你的旅程吧！";
+            } else if (grid.type === 'end') {
+                audioText = "恭喜你到达终点！你完成了所有挑战，真是太厉害了！";
+            } else {
+                audioText = gridTasks[grid.type].audio;
+            }
+            
+            // 尝试找到更适合的女声语音
+            const voices = window.speechSynthesis.getVoices();
+            let femaleVoice = null;
+            
+            // 优先选择中文女声
+            for (let i = 0; i < voices.length; i++) {
+                if (voices[i].lang.includes('zh') && 
+                    (voices[i].name.includes('女') || voices[i].name.includes('Female'))) {
+                    femaleVoice = voices[i];
+                    break;
+                }
+            }
+            
+            // 如果没有找到中文女声，使用默认语音
+            const speech = new SpeechSynthesisUtterance(audioText);
+            speech.lang = "zh-CN";
+            speech.rate = 0.9; // 稍慢一点，适合小学生
+            speech.pitch = 1.2; // 提高音调，让声音更甜美
+            speech.volume = 1;
+            
+            if (femaleVoice) {
+                speech.voice = femaleVoice;
+            }
+            
+            window.speechSynthesis.speak(speech);
+            
+            // 动画效果
+            const character = document.querySelector('.character');
+            character.style.transform = "scale(1.2)";
+            setTimeout(() => {
+                character.style.transform = "scale(1)";
+            }, 300);
+        }
+        
+        // 初始化语音合成
+        function initSpeechSynthesis() {
+            // 触发语音合成引擎加载
+            window.speechSynthesis.getVoices();
+        }
+        
+        // 初始化游戏
+        window.onload = function() {
+            initSpeechSynthesis();
+            initBoard();
+        };
+    </script>
+</body>
+</html>
